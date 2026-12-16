@@ -424,12 +424,26 @@ find_prefix_install_dir() {
   dirname "${exe}"
 }
 
+dump_display_logs() {
+  local file
+  for file in "${STATE_DIR}/xvfb.log" "${STATE_DIR}/kasmvnc.log" "${VNC_DIR}"/*.log; do
+    [[ -s "${file}" ]] || continue
+    log "--- ${file##*/} (30 dernieres lignes)"
+    tail -n 30 "${file}" 2>/dev/null | tr -d '\r' | tr -d '\000-\010\013-\037\177' || true
+  done
+}
+
+display_alive() {
+  xdpyinfo -display "${DISPLAY}" >/dev/null 2>&1
+}
+
 install_diagnostics() {
-  local size procs wins
+  local size procs wins state
   size="$(du -sm "${WINEPREFIX}" 2>/dev/null | cut -f1)"
   procs="$(pgrep -u "$(id -u)" -afi '\.exe' 2>/dev/null | grep -oiE '[A-Za-z0-9_.-]+\.exe' | sort -u | tr '\n' ' ' | tr -d '[:cntrl:]')"
   wins="$(xwininfo -root -tree 2>/dev/null | grep -oE '"[^"]+"' | sort -u | head -n 12 | tr '\n' ' ' | tr -d '[:cntrl:]')"
-  log "Installation : prefixe ${size:-?} Mo | processus : ${procs:-aucun} | fenetres : ${wins:-aucune}"
+  if display_alive; then state="actif"; else state="INACCESSIBLE"; fi
+  log "Installation : prefixe ${size:-?} Mo | display : ${state} | processus : ${procs:-aucun} | fenetres : ${wins:-aucune}"
 }
 
 wait_for_install_completion() {
@@ -457,6 +471,11 @@ wait_for_install_completion() {
     if (( SECONDS >= next_report )); then
       next_report=$((SECONDS + 30))
       install_diagnostics
+      if ! display_alive; then
+        err "Le display ${DISPLAY} ne repond plus : l'installeur ne peut pas ouvrir de fenetre."
+        dump_display_logs
+        return 1
+      fi
       total="$(du -s "${WINEPREFIX}" 2>/dev/null | cut -f1)"
       if [[ "${total}" != "${last_total}" ]]; then
         last_total="${total}"
@@ -507,6 +526,11 @@ install_mt5() {
   ensure_wine_prefix
   download_installer "${setup}"
 
+  if ! display_alive; then
+    err "Le display ${DISPLAY} ne repond plus avant l'installation."
+    dump_display_logs
+    die "Display non disponible, arret."
+  fi
   log "Installation silencieuse de MetaTrader 5 en cours..."
   WINEDEBUG=err+all,fixme-all setsid timeout -k 10 "${INSTALL_TIMEOUT}" wine "${setup}" /auto \
     >"${STATE_DIR}/install.log" 2>&1 &
