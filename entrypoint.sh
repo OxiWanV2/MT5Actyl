@@ -20,6 +20,7 @@ readonly STAGING_DIR=/home/container/.mt5-staging
 readonly OLD_DIR=/home/container/.mt5-old
 readonly VNC_DIR=/home/container/.vnc
 readonly PREFIX_MARKER=/home/container/.wine/.mt5actyl-prefix-ok
+readonly WINVER_MARKER=/home/container/.wine/.mt5actyl-win11
 readonly STARTUP_INI=/home/container/MT5/startup.ini
 readonly STARTUP_INI_WIN='Z:\home\container\MT5\startup.ini'
 
@@ -378,6 +379,17 @@ ensure_wine_prefix() {
   log "Prefixe Wine pret ($(wine --version 2>/dev/null || echo 'version inconnue'))."
 }
 
+ensure_windows_version() {
+  if [[ -f "${WINVER_MARKER}" ]]; then
+    return 0
+  fi
+  log "Configuration du prefixe Wine en Windows 11."
+  run_job 300 wine winecfg -v win11 >/dev/null 2>&1 ||
+    die "Impossible de configurer la version de Windows du prefixe Wine."
+  timeout 120 wineserver -w >/dev/null 2>&1 || true
+  : >"${WINVER_MARKER}"
+}
+
 verify_installer_signature() {
   local file="$1" report signer
   if ! report="$(osslsigncode verify -in "${file}" \
@@ -525,6 +537,7 @@ install_mt5() {
 
   log "Premier demarrage : installation de MetaTrader 5. Cette etape peut durer 5 a 15 minutes."
   ensure_wine_prefix
+  ensure_windows_version
   download_installer "${setup}"
 
   if ! display_alive; then

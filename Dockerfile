@@ -1,6 +1,7 @@
 FROM debian:bookworm-slim
 
-ARG WINE_VERSION=11.0.0.0~bookworm-1
+ARG WINE_BRANCH=staging
+ARG WINE_VERSION=11.10~bookworm-1
 ARG WINEHQ_KEY_SHA256=d965d646defe94b3dfba6d5b4406900ac6c81065428bf9d9303ad7a72ee8d1b8
 ARG KASMVNC_VERSION=1.5.2
 ARG KASMVNC_SHA256=5f4bfda43e89178782eac37ae463b1d95d16ac5e45da8b7989ec75404e764993
@@ -30,10 +31,10 @@ RUN export DEBIAN_FRONTEND=noninteractive \
       > /etc/apt/sources.list.d/winehq.sources \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      "winehq-stable=${WINE_VERSION}" \
-      "wine-stable=${WINE_VERSION}" \
-      "wine-stable-amd64=${WINE_VERSION}" \
-      "wine-stable-i386:i386=${WINE_VERSION}" \
+      "winehq-${WINE_BRANCH}=${WINE_VERSION}" \
+      "wine-${WINE_BRANCH}=${WINE_VERSION}" \
+      "wine-${WINE_BRANCH}-amd64=${WINE_VERSION}" \
+      "wine-${WINE_BRANCH}-i386:i386=${WINE_VERSION}" \
       cabextract \
       fonts-dejavu-core \
       libfontconfig1 \

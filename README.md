@@ -4,7 +4,7 @@ Image Docker et egg Pterodactyl pour héberger un terminal MetaTrader 5 24h/24. 
 
 | Fichier | Rôle |
 |---|---|
-| `Dockerfile` | Image `debian:bookworm-slim` + Wine stable (WineHQ) + Xvfb + KasmVNC |
+| `Dockerfile` | Image `debian:bookworm-slim` + Wine staging (WineHQ) + Xvfb + KasmVNC |
 | `entrypoint.sh` | Display, installation de MT5, compilation des EA, lancement, arrêt propre |
 | `egg-metatrader5.json` | Egg `PTDL_v2` à importer dans le panel |
 | `.github/workflows/build.yml` | Lint, build, analyse Trivy et publication sur GHCR |
@@ -54,7 +54,7 @@ Aucun secret n'est à configurer : le workflow utilise `GITHUB_TOKEN` avec les p
 
 ### Mettre à jour Wine ou KasmVNC
 
-Les versions sont épinglées dans le `Dockerfile` (`WINE_VERSION`, `KASMVNC_VERSION`) avec leurs empreintes (`WINEHQ_KEY_SHA256`, `KASMVNC_SHA256`). Changez la version et l'empreinte ensemble. Si WineHQ republie sa clé, le build échoue volontairement : vérifiez la nouvelle clé avant de mettre à jour l'empreinte.
+Les versions sont épinglées dans le `Dockerfile` (`WINE_BRANCH`, `WINE_VERSION`, `KASMVNC_VERSION`) avec leurs empreintes (`WINEHQ_KEY_SHA256`, `KASMVNC_SHA256`). Changez la version et l'empreinte ensemble. Si WineHQ republie sa clé, le build échoue volontairement : vérifiez la nouvelle clé avant de mettre à jour l'empreinte.
 
 ## Import de l'egg
 
@@ -142,6 +142,8 @@ Pour utiliser votre propre certificat, déposez `cert.pem` et `key.pem` dans `.v
 - **Chaîne de build** : actions GitHub épinglées par SHA, permissions minimales, analyse Trivy bloquante.
 
 ## Dépannage
+
+**« A debugger has been found running in your system ».** L'installeur MT5 affiche ce message avec les versions stables de Wine. L'image utilise donc Wine staging (11.7 minimum) et un préfixe configuré en Windows 11. Si le message revient après une mise à jour de MT5, passez à une version plus récente de Wine staging dans le `Dockerfile`.
 
 **Le premier démarrage est long.** C'est normal : création du préfixe Wine, téléchargement et installation de MT5. Si le serveur est arrêté pendant cette étape, l'installation reprend proprement au démarrage suivant.
 
