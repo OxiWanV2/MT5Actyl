@@ -40,6 +40,7 @@ readonly KASM_SELFSIGNED_MARKER=/home/container/.vnc/.mt5actyl-selfsigned
 readonly DISPLAY_TIMEOUT=30
 readonly WINEBOOT_TIMEOUT=600
 readonly INSTALL_TIMEOUT=1800
+readonly INSTALL_STALL_TIMEOUT=420
 readonly COMPILE_TIMEOUT=180
 readonly STOP_TIMEOUT=20
 readonly RESTART_GRACE=30
@@ -423,30 +424,51 @@ find_prefix_install_dir() {
   dirname "${exe}"
 }
 
+install_diagnostics() {
+  local size procs wins
+  size="$(du -sm "${WINEPREFIX}" 2>/dev/null | cut -f1)"
+  procs="$(pgrep -u "$(id -u)" -afi '\.exe' 2>/dev/null | grep -oiE '[A-Za-z0-9_.-]+\.exe' | sort -u | tr '\n' ' ' | tr -d '[:cntrl:]')"
+  wins="$(xwininfo -root -tree 2>/dev/null | grep -oE '"[^"]+"' | sort -u | head -n 12 | tr '\n' ' ' | tr -d '[:cntrl:]')"
+  log "Installation : prefixe ${size:-?} Mo | processus : ${procs:-aucun} | fenetres : ${wins:-aucune}"
+}
+
 wait_for_install_completion() {
   local deadline=$((SECONDS + INSTALL_TIMEOUT)) missing_since=${SECONDS}
-  local dir size last="" stable=0
+  local next_report=$((SECONDS + 30)) last_change=${SECONDS}
+  local dir size last="" stable=0 total last_total=""
   while (( SECONDS < deadline )); do
-    if pgrep -u "$(id -u)" -fi 'mt5setup' >/dev/null 2>&1; then
-      stable=0
-      last=""
-      missing_since=${SECONDS}
-    elif dir="$(find_prefix_install_dir)"; then
+    if dir="$(find_prefix_install_dir)"; then
       size="$(du -s "${dir}" 2>/dev/null | cut -f1)"
       if [[ -n "${size}" && "${size}" == "${last}" ]]; then
         stable=$((stable + 1))
-        if (( stable >= 3 )); then
+        if (( stable >= 6 )); then
           return 0
         fi
       else
         stable=0
       fi
       last="${size}"
+    elif pgrep -u "$(id -u)" -fi 'mt5setup' >/dev/null 2>&1; then
+      missing_since=${SECONDS}
     elif (( SECONDS - missing_since > 60 )); then
+      err "L'installeur s'est termine sans installer MetaTrader 5."
       return 1
+    fi
+    if (( SECONDS >= next_report )); then
+      next_report=$((SECONDS + 30))
+      install_diagnostics
+      total="$(du -s "${WINEPREFIX}" 2>/dev/null | cut -f1)"
+      if [[ "${total}" != "${last_total}" ]]; then
+        last_total="${total}"
+        last_change=${SECONDS}
+      elif (( SECONDS - last_change > INSTALL_STALL_TIMEOUT )); then
+        err "L'installeur ne progresse plus depuis ${INSTALL_STALL_TIMEOUT} secondes."
+        return 1
+      fi
     fi
     sleep 5
   done
+  err "Delai d'installation depasse (${INSTALL_TIMEOUT} secondes)."
   return 1
 }
 
@@ -486,10 +508,17 @@ install_mt5() {
   download_installer "${setup}"
 
   log "Installation silencieuse de MetaTrader 5 en cours..."
-  run_job "${INSTALL_TIMEOUT}" wine "${setup}" /auto >/dev/null 2>&1 ||
-    warn "L'installeur s'est termine avec un code non nul, verification du resultat."
-  wait_for_install_completion ||
-    die "MetaTrader 5 n'a pas ete installe (terminal64.exe introuvable). Relancez le serveur pour reessayer."
+  WINEDEBUG=err+all,fixme-all setsid timeout -k 10 "${INSTALL_TIMEOUT}" wine "${setup}" /auto \
+    >"${STATE_DIR}/install.log" 2>&1 &
+  JOB_PID=$!
+  if ! wait_for_install_completion; then
+    install_diagnostics
+    err "Dernieres lignes du journal de l'installeur (.mt5actyl/install.log) :"
+    tail -n 20 "${STATE_DIR}/install.log" 2>/dev/null | tr -d '\r' | tr -d '\000-\010\013-\037\177' || true
+    die "MetaTrader 5 n'a pas ete installe. Relancez le serveur pour reessayer."
+  fi
+  kill "${JOB_PID}" 2>/dev/null || true
+  JOB_PID=""
 
   timeout 30 wineserver -k >/dev/null 2>&1 || true
   timeout 60 wineserver -w >/dev/null 2>&1 || true
