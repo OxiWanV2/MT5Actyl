@@ -1,0 +1,112 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-16T22:00:00+01:00",
+    "name": "MetaTrader 5",
+    "author": "me@lorenzogallo.be",
+    "description": "Terminal MetaTrader 5 : execution 24h/24 sous Wine avec display virtuel, compilation automatique des Expert Advisors et interface graphique HTTPS optionnelle. MetaTrader 5 est installe au premier demarrage (5 a 15 minutes).",
+    "features": null,
+    "docker_images": {
+        "MetaTrader 5": "ghcr.io/oxiwanv2/mt5-pterodactyl:latest"
+    },
+    "file_denylist": [],
+    "startup": "/bin/bash /entrypoint.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\r\n    \"done\": \"[MT5Actyl] MT5 started\"\r\n}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -euo pipefail\n\nmkdir -p /mnt/server/MT5/MQL5/Experts\n\ncat > /mnt/server/README.txt <<'EOF'\nMetaTrader 5\n============\n\nPREMIER DEMARRAGE\n  Le premier demarrage installe MetaTrader 5 : comptez 5 a 15 minutes.\n  Suivez l'avancement dans la console. Le serveur passe \"en ligne\" quand la\n  ligne \"[MT5Actyl] MT5 started\" apparait.\n\nDEPOSER UN EXPERT ADVISOR\n  1. Envoyez votre fichier .mq5 dans MT5/MQL5/Experts/ (SFTP ou gestionnaire\n     de fichiers du panel). Evitez les accents dans les noms de fichiers.\n  2. Redemarrez le serveur.\n  3. Le resultat de la compilation s'affiche dans la console (OK ou erreurs).\n  4. Renseignez les variables MT5_EXPERT, MT5_SYMBOL et MT5_PERIOD dans\n     l'onglet Startup, puis redemarrez.\n\nINTERFACE GRAPHIQUE (ponctuelle)\n  1. Definissez VNC_PASSWORD (12 caracteres minimum) et ENABLE_GUI = 1.\n  2. Redemarrez, puis ouvrez https://ADRESSE:PORT dans votre navigateur.\n     Utilisateur : mt5 - mot de passe : votre VNC_PASSWORD.\n  3. Le certificat est auto-signe : l'avertissement du navigateur est normal.\n  4. Remettez ENABLE_GUI = 0 des que vous avez termine.\n\nESPACE DISQUE\n  Dans MT5 : Outils > Options > Graphiques, reduisez \"Max bars in chart\".\n  Dans le Market Watch, ne gardez que les symboles dont vous avez besoin.\n\nEOF\n\necho \"[MT5Actyl] Arborescence prete. MetaTrader 5 sera installe au premier demarrage.\"\n",
+            "container": "debian:bookworm-slim",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Numero de compte MT5",
+            "description": "Numero de compte (login) fourni par votre broker. Chiffres uniquement.",
+            "env_variable": "MT5_LOGIN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|numeric",
+            "field_type": "text"
+        },
+        {
+            "name": "Mot de passe MT5",
+            "description": "Mot de passe du compte de trading. Laissez vide pour utiliser le compte deja enregistre dans le terminal. Il n'est jamais affiche dans la console et il est efface du fichier de configuration apres le demarrage.",
+            "env_variable": "MT5_PASSWORD",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Serveur du broker",
+            "description": "Nom exact du serveur de trading, tel qu'affiche par votre broker (exemple : MetaQuotes-Demo).",
+            "env_variable": "MT5_SERVER",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64|regex:/^[A-Za-z0-9._\\- ]+$/",
+            "field_type": "text"
+        },
+        {
+            "name": "Expert Advisor",
+            "description": "Expert Advisor a lancer au demarrage, relatif a MQL5/Experts et sans extension (exemple : MonRobot ou Dossier/MonRobot). Laissez vide pour ne lancer aucun EA.",
+            "env_variable": "MT5_EXPERT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128|regex:/^[A-Za-z0-9._\\-\\/ ]+$/",
+            "field_type": "text"
+        },
+        {
+            "name": "Symbole",
+            "description": "Symbole du graphique sur lequel l'Expert Advisor est lance (exemple : EURUSD).",
+            "env_variable": "MT5_SYMBOL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:32|regex:/^[A-Za-z0-9._#\\-]+$/",
+            "field_type": "text"
+        },
+        {
+            "name": "Periode",
+            "description": "Periode du graphique : M1, M5, M15, M30, H1, H4, D1, W1 ou MN1.",
+            "env_variable": "MT5_PERIOD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|in:M1,M5,M15,M30,H1,H4,D1,W1,MN1",
+            "field_type": "text"
+        },
+        {
+            "name": "Interface graphique",
+            "description": "1 pour activer l'interface graphique dans le navigateur (HTTPS, authentification obligatoire), 0 pour la desactiver. A n'activer que ponctuellement : laissez 0 en fonctionnement normal.",
+            "env_variable": "ENABLE_GUI",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Mot de passe de l'interface graphique",
+            "description": "Mot de passe d'acces a l'interface graphique (utilisateur : mt5). 12 caracteres minimum. Changez-le regulierement.",
+            "env_variable": "VNC_PASSWORD",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string|min:12|max:64",
+            "field_type": "text"
+        }
+    ]
+}
