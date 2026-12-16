@@ -159,13 +159,12 @@ Pour utiliser votre propre certificat, déposez `cert.pem` et `key.pem` dans `.v
 
 **Repartir de zéro.** Arrêtez le serveur, supprimez `.wine`, `MT5/terminal64.exe` et, si besoin, tout le dossier `MT5` (sauvegardez d'abord `MT5/MQL5`), puis redémarrez.
 
-## Points non validés
+## État des validations
 
-Cette version n'a pas encore été exécutée dans Docker. Sont validés : ShellCheck, Hadolint, le JSON de l'egg, la vérification de signature sur le véritable installeur MT5, `kasmvncpasswd`, et le déroulement complet de l'entrypoint en simulation (Wine et display remplacés par des substituts). Restent à valider sur un node :
+Validé sur un node Pterodactyl (Wings avec l'UID 998) : build de l'image, installation de MT5 build 6411 sous Wine staging 11.10, démarrage du terminal en mode portable avec `startup.ini`, recopie des journaux dans la console, GUI KasmVNC en HTTPS. Mesuré après installation : environ 750 Mo de RAM et 2,1 Go de disque.
 
-- le build de l'image et sa taille ;
-- l'installation réelle de MT5 sous Wine 11 et la consommation de RAM et de disque ;
-- la connexion à un broker et l'exécution d'un EA ;
-- la compilation réelle par MetaEditor (format exact du journal) ;
-- KasmVNC en conditions réelles (accès depuis un navigateur) ;
-- le fonctionnement avec l'UID imposé par Wings s'il diffère de 1000.
+Restent à valider :
+
+- la connexion à un broker avec un compte réel ou de démonstration ;
+- la compilation d'un EA déposé par le client et son exécution ;
+- l'arrêt propre depuis le panel et le redémarrage sans GUI (`ENABLE_GUI=0`).
