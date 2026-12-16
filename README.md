@@ -15,7 +15,7 @@ L'image est prévue pour un serveur limité à 2,5 vCPU, 5 Go de RAM, 10 Go de d
 
 - Seul `/home/container` est décompté du quota disque. L'image (Wine compris) ne l'est pas.
 - Cibles : moins de 1,5 Go de RAM en fonctionnement normal, moins de 5 Go de disque après installation.
-- Sans GUI, seul Xvfb tourne (1280x800, 16 bits), sans gestionnaire de fenêtres.
+- Sans GUI, seul Xvfb tourne (1280x800, 24 bits), sans gestionnaire de fenêtres.
 
 ## Build de l'image
 
@@ -165,5 +165,5 @@ Cette version n'a pas encore été exécutée dans Docker. Sont validés : Shell
 - l'installation réelle de MT5 sous Wine 11 et la consommation de RAM et de disque ;
 - la connexion à un broker et l'exécution d'un EA ;
 - la compilation réelle par MetaEditor (format exact du journal) ;
-- KasmVNC en conditions réelles (affichage 16 bits, accès depuis un navigateur) ;
+- KasmVNC en conditions réelles (accès depuis un navigateur) ;
 - le fonctionnement avec l'UID imposé par Wings s'il diffère de 1000.

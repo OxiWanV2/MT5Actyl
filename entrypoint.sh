@@ -30,7 +30,7 @@ readonly CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 readonly DISPLAY_NUM=99
 readonly SCREEN_WIDTH=1280
 readonly SCREEN_HEIGHT=800
-readonly SCREEN_DEPTH=16
+readonly SCREEN_DEPTH=24
 readonly KASM_USER=mt5
 readonly KASM_PASSWD_FILE=/home/container/.kasmpasswd
 readonly KASM_CERT=/home/container/.vnc/cert.pem
@@ -322,7 +322,7 @@ start_kasmvnc() {
   fi
 
   log "Display ${DISPLAY} pret."
-  log "GUI disponible sur https://<adresse-du-serveur>:${SERVER_PORT} (utilisateur : ${KASM_USER})."
+  log "GUI disponible sur https://ADRESSE-DU-SERVEUR:${SERVER_PORT} (utilisateur : ${KASM_USER})."
   log "Pensez a desactiver le GUI (ENABLE_GUI=0) des que vous n'en avez plus besoin."
 }
 
