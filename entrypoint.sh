@@ -306,19 +306,20 @@ start_kasmvnc() {
   : >"${VNC_DIR}/.de-was-selected" || return 1
 
   GUI_ACTIVE=1
-  if ! setsid -w timeout -k 5 60 kasmvncserver ":${DISPLAY_NUM}" -noxstartup \
+  if ! setsid -w timeout -k 5 60 kasmvncserver ":${DISPLAY_NUM}" -noxstartup -noreset \
         >"${STATE_DIR}/kasmvnc.log" 2>&1; then
     err "KasmVNC n'a pas demarre. Dernieres lignes du journal :"
     tail -n 20 "${STATE_DIR}/kasmvnc.log" 2>/dev/null || true
     return 1
   fi
-  if ! wait_for_display; then
-    err "Le display ${DISPLAY} (KasmVNC) n'a pas repondu en ${DISPLAY_TIMEOUT} secondes."
-    return 1
-  fi
-
   setsid openbox >/dev/null 2>&1 &
   OPENBOX_PID=$!
+
+  if ! wait_for_display; then
+    err "Le display ${DISPLAY} (KasmVNC) n'a pas repondu en ${DISPLAY_TIMEOUT} secondes."
+    dump_display_logs
+    return 1
+  fi
 
   log "Display ${DISPLAY} pret."
   log "GUI disponible sur https://<adresse-du-serveur>:${SERVER_PORT} (utilisateur : ${KASM_USER})."
