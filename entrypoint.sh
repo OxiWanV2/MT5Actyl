@@ -23,6 +23,9 @@ readonly PREFIX_MARKER=/home/container/.wine/.mt5actyl-prefix-ok
 readonly WINVER_MARKER=/home/container/.wine/.mt5actyl-win11
 readonly STARTUP_INI=/home/container/MT5/startup.ini
 readonly STARTUP_INI_WIN='Z:\home\container\MT5\startup.ini'
+readonly EA_CONFIG=/home/container/MT5/ea-config.yml
+readonly PRESETS_DIR=/home/container/MT5/MQL5/Presets
+readonly EA_PRESET_NAME=mt5actyl.set
 
 readonly MT5_SETUP_URL='https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe'
 readonly MT5_SIGNER_REGEX='/O=MetaQuotes Ltd/CN=MetaQuotes Ltd$'
@@ -57,6 +60,7 @@ VNC_PASSWORD_VALUE=""
 INI_LOGIN=""
 INI_SERVER=""
 INI_EXPERT=""
+INI_EXPERT_PARAMS=""
 INI_SYMBOL=""
 INI_PERIOD=""
 
@@ -654,6 +658,119 @@ compile_experts() {
   fi
 }
 
+write_ea_config_template() {
+  [[ -e "${EA_CONFIG}" || -L "${EA_CONFIG}" ]] && return 0
+  cat >"${EA_CONFIG}" <<'EOF'
+# Parametres (inputs) de l'Expert Advisor lance par MT5_EXPERT.
+# Une ligne par parametre, au format  nom: valeur
+# Le nom doit etre exactement celui de l'input dans le code de l'EA.
+# Redemarrez le serveur apres chaque modification.
+#
+# Exemples (retirez le # en debut de ligne) :
+# LotSize: 0.10
+# MagicNumber: 12345
+# UseTrailingStop: true
+# ApiUrl: "https://exemple.com/api"
+EOF
+  chmod 600 "${EA_CONFIG}"
+}
+
+reject_ea_config() {
+  err "ea-config.yml : $*"
+  err "L'Expert Advisor n'est PAS lance, pour eviter un demarrage avec de mauvais parametres. Corrigez le fichier puis redemarrez."
+  INI_EXPERT=""
+  INI_EXPERT_PARAMS=""
+}
+
+load_ea_config() {
+  local line key value lineno=0 i tmp
+  local re_blank='^[[:space:]]*(#.*)?$'
+  local re_line='^([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*:[[:space:]]*(.*)$'
+  local -a keys=() values=()
+  local -A seen=()
+
+  INI_EXPERT_PARAMS=""
+  rm -f "${PRESETS_DIR}/${EA_PRESET_NAME}"
+  write_ea_config_template || true
+  if [[ ! -f "${EA_CONFIG}" || -L "${EA_CONFIG}" ]]; then
+    return 0
+  fi
+  if (( $(stat -c %s "${EA_CONFIG}" 2>/dev/null || echo 0) > 65536 )); then
+    reject_ea_config "fichier trop volumineux (64 Ko maximum)."
+    return 0
+  fi
+
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    lineno=$((lineno + 1))
+    line="${line%$'\r'}"
+    line="${line//$'\t'/ }"
+    if has_control_chars "${line}"; then
+      reject_ea_config "ligne ${lineno} : caractere de controle interdit."
+      return 0
+    fi
+    if [[ "${line}" =~ ${re_blank} || "${line}" == "---" ]]; then
+      continue
+    fi
+    if [[ ! "${line}" =~ ${re_line} ]]; then
+      reject_ea_config "ligne ${lineno} : format attendu 'nom: valeur' (sans indentation, sans liste)."
+      return 0
+    fi
+    key="${BASH_REMATCH[1]}"
+    value="${BASH_REMATCH[2]}"
+    value="${value%"${value##*[![:space:]]}"}"
+    if [[ ${#value} -ge 2 && "${value}" == \"*\" ]]; then
+      value="${value:1:${#value}-2}"
+    elif [[ ${#value} -ge 2 && "${value}" == \'*\' ]]; then
+      value="${value:1:${#value}-2}"
+    else
+      if [[ "${value}" == '#'* ]]; then
+        value=""
+      fi
+      value="${value%%[[:space:]]#*}"
+      value="${value%"${value##*[![:space:]]}"}"
+    fi
+    if (( ${#value} > 512 )); then
+      reject_ea_config "ligne ${lineno} : valeur trop longue (512 caracteres maximum)."
+      return 0
+    fi
+    if [[ -n "${seen[${key}]:-}" ]]; then
+      reject_ea_config "ligne ${lineno} : le parametre ${key} est defini deux fois."
+      return 0
+    fi
+    seen[${key}]=1
+    keys+=("${key}")
+    values+=("${value}")
+    if (( ${#keys[@]} > 200 )); then
+      reject_ea_config "trop de parametres (200 maximum)."
+      return 0
+    fi
+  done <"${EA_CONFIG}"
+
+  if (( ${#keys[@]} == 0 )); then
+    return 0
+  fi
+  if [[ -z "${INI_EXPERT}" ]]; then
+    warn "ea-config.yml contient des parametres mais MT5_EXPERT est vide : fichier ignore."
+    return 0
+  fi
+
+  mkdir -p "${PRESETS_DIR}"
+  tmp="$(mktemp "${PRESETS_DIR}/.preset.XXXXXX")"
+  if ! {
+    printf '\xff\xfe'
+    for i in "${!keys[@]}"; do
+      printf '%s=%s\r\n' "${keys[i]}" "${values[i]}"
+    done | iconv -f UTF-8 -t UTF-16LE
+  } >"${tmp}" 2>/dev/null; then
+    rm -f "${tmp}"
+    reject_ea_config "le fichier doit etre encode en UTF-8."
+    return 0
+  fi
+  mv -f "${tmp}" "${PRESETS_DIR}/${EA_PRESET_NAME}"
+  INI_EXPERT_PARAMS="${EA_PRESET_NAME}"
+  log "ea-config.yml : ${#keys[@]} parametre(s) appliques a l'EA (${keys[*]})."
+}
+
 write_startup_ini() {
   local with_password="$1" tmp
   [[ -d "${MT5_DIR}" ]] || return 0
@@ -680,6 +797,9 @@ write_startup_ini() {
       printf '[StartUp]\r\n'
       if [[ -n "${INI_EXPERT}" ]]; then
         printf 'Expert=%s\r\n' "${INI_EXPERT}"
+        if [[ -n "${INI_EXPERT_PARAMS}" ]]; then
+          printf 'ExpertParameters=%s\r\n' "${INI_EXPERT_PARAMS}"
+        fi
       fi
       if [[ -n "${INI_SYMBOL}" ]]; then
         printf 'Symbol=%s\r\n' "${INI_SYMBOL}"
@@ -798,6 +918,7 @@ run_terminal() {
   local terminal mt5_pid rc=0 relaunched=0 waited found
   terminal="$(find_ci "${MT5_DIR}" 'terminal64.exe')" || die "terminal64.exe introuvable dans ${MT5_DIR}."
 
+  load_ea_config
   write_startup_ini 1 ||
     die "Impossible de generer startup.ini (MT5_PASSWORD doit etre encode en UTF-8)."
   start_log_followers

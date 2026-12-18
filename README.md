@@ -109,6 +109,27 @@ Le premier démarrage télécharge et installe MetaTrader 5 : comptez 5 à 15 mi
 - Le trading algorithmique est activé à chaque démarrage. L'import de DLL est désactivé.
 - Si l'EA communique avec une application externe par `WebRequest`, l'URL doit être autorisée une fois dans MT5 (Outils > Options > Expert Advisors), via le GUI.
 
+### Régler les paramètres de l'EA
+
+Les paramètres (inputs) de l'EA lancé par `MT5_EXPERT` se règlent dans le fichier `MT5/ea-config.yml`, modifiable depuis le gestionnaire de fichiers. Un modèle est créé au premier démarrage.
+
+```yaml
+LotSize: 0.10
+MagicNumber: 12345
+UseTrailingStop: true
+ApiUrl: "https://exemple.com/api"
+```
+
+- Une ligne par paramètre, au format `nom: valeur`. Le nom doit être exactement celui de l'input dans le code de l'EA.
+- Seul ce format simple est accepté : pas d'indentation, pas de liste. Les lignes commençant par `#` sont ignorées.
+- Mettez la valeur entre guillemets si elle contient ` #` ou des espaces en fin de ligne.
+- Pour un input de type énumération, indiquez sa valeur numérique.
+- Redémarrez le serveur après chaque modification. La console confirme les paramètres appliqués (les noms, jamais les valeurs).
+- Si le fichier est invalide, l'EA n'est pas lancé et la console indique la ligne en cause : le terminal démarre, mais sans robot, pour ne jamais trader avec de mauvais réglages.
+- Sans paramètre dans le fichier, l'EA démarre avec ses valeurs par défaut.
+
+Au démarrage, le fichier est converti en preset MT5 (`MQL5/Presets/mt5actyl.set`) et passé au terminal par `ExpertParameters`.
+
 ### Activer le GUI ponctuellement
 
 1. Définissez `VNC_PASSWORD` (12 caractères minimum) et `ENABLE_GUI=1`, puis redémarrez.
@@ -167,4 +188,5 @@ Restent à valider :
 
 - la connexion à un broker avec un compte réel ou de démonstration ;
 - la compilation d'un EA déposé par le client et son exécution ;
+- la prise en compte réelle de `ea-config.yml` par MT5 (testée seulement jusqu'à la génération du preset) ;
 - l'arrêt propre depuis le panel et le redémarrage sans GUI (`ENABLE_GUI=0`).
